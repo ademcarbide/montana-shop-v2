@@ -11,8 +11,10 @@ class Product extends Model
         'description',
         'price',
         'image',
-        'delivery_price',
-        'currency',
+        'colors',
+        'sizes',
+        'rating',
+        'stock',
     ];
 
     public function images()

@@ -18,46 +18,55 @@ class ProductController extends Controller
         return view('admin.products.create');
     }
 
-   public function store(Request $request)
+ public function store(Request $request)
 {
     $validated = $request->validate([
         'name' => 'required|string|max:255',
         'description' => 'required|string',
         'price' => 'required|integer',
+        'rating' => 'nullable|integer|min:1|max:5',
         'image' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-        'images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // ← ADDED: validates each extra image
+        'images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
     ]);
 
     if ($request->hasFile('image')) {
         $validated['image'] = $request->file('image')->store('products', 'public');
     }
 
-    $product = Product::create($validated); // ← CHANGED: was Product::create($validated) now we store the result in $product so we can use it below
+    $validated['colors'] = $request->colors ? implode(',', $request->colors) : null;
+    $validated['sizes']  = $request->sizes  ? implode(',', $request->sizes)  : null;
 
-    if ($request->hasFile('images')) { // ← ADDED: checks if extra images were uploaded
-        foreach ($request->file('images') as $image) { // ← ADDED: loops through each image one by one
-            $path = $image->store('products', 'public'); // ← ADDED: saves the image to storage
-            $product->images()->create(['image' => $path]); // ← ADDED: saves a row in product_images table
+    // Build stock JSON: { "S": true, "M": false, ... }
+    $stock = [];
+    if ($request->sizes) {
+        foreach ($request->sizes as $size) {
+            $outOfStock = $request->out_of_stock ?? [];
+            $stock[$size] = !in_array($size, $outOfStock);
+        }
+    }
+    $validated['stock'] = !empty($stock) ? json_encode($stock) : null;
+
+    $product = Product::create($validated);
+
+    if ($request->hasFile('images')) {
+        foreach ($request->file('images') as $image) {
+            $path = $image->store('products', 'public');
+            $product->images()->create(['image' => $path]);
         }
     }
 
     return redirect()->route('products.index')->with('success', 'Product created successfully!');
 }
 
-    public function edit($id)
-    {
-        $product = Product::findOrFail($id);
-        return view('admin.products.edit', compact('product'));
-    }
-
-   public function update(Request $request, $id)
+public function update(Request $request, $id)
 {
     $validated = $request->validate([
         'name' => 'required|string|max:255',
         'description' => 'required|string',
         'price' => 'required|integer',
+        'rating' => 'nullable|integer|min:1|max:5',
         'image' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-        'images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', // ← ADDED
+        'images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
     ]);
 
     $product = Product::findOrFail($id);
@@ -66,9 +75,21 @@ class ProductController extends Controller
         $validated['image'] = $request->file('image')->store('products', 'public');
     }
 
+    $validated['colors'] = $request->colors ? implode(',', $request->colors) : null;
+    $validated['sizes']  = $request->sizes  ? implode(',', $request->sizes)  : null;
+
+    $stock = [];
+    if ($request->sizes) {
+        foreach ($request->sizes as $size) {
+            $outOfStock = $request->out_of_stock ?? [];
+            $stock[$size] = !in_array($size, $outOfStock);
+        }
+    }
+    $validated['stock'] = !empty($stock) ? json_encode($stock) : null;
+
     $product->update($validated);
 
-    if ($request->hasFile('images')) { // ← ADDED: same as store
+    if ($request->hasFile('images')) {
         foreach ($request->file('images') as $image) {
             $path = $image->store('products', 'public');
             $product->images()->create(['image' => $path]);

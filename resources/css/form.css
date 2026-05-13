@@ -312,3 +312,13 @@
   min-width: 20px;
   text-align: center;
 }
+.size-out-of-stock {
+    opacity: 0.5;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+.size-x {
+    font-size: 10px;
+    color: #e53e3e;
+    margin-left: 4px;
+}
